@@ -1,0 +1,428 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Sweet Spot Bet Sizer (Budget ↔ To‑Win)</title>
+  <style>
+    :root{
+      --bg:#0b0c10;
+      --panel:#141821;
+      --muted:#a0a4ae;
+      --text:#e6ebf2;
+      --accent:#64d2ff;
+      --accent-2:#8aff80;
+      --warn:#ffb454;
+      --danger:#ff6b6b;
+      --ok:#3ddc97;
+      --card:#11151c;
+      --line:#2a2f3a;
+    }
+    * { box-sizing: border-box; }
+    body{
+      margin:0;
+      background: linear-gradient(180deg, #0b0c10, #0f1117 20%, #0b0c10 100%);
+      color: var(--text);
+      font: 16px/1.45 system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial, "Apple Color Emoji","Segoe UI Emoji";
+    }
+    header{
+      padding: 24px 16px;
+      display:flex; align-items:center; justify-content:space-between;
+      border-bottom:1px solid var(--line);
+      background: rgba(20,24,33,0.7);
+      backdrop-filter: blur(8px);
+      position: sticky; top: 0; z-index: 2;
+    }
+    .title{
+      font-weight:700; font-size: 22px; letter-spacing: .3px;
+    }
+    .sub{
+      color: var(--muted); font-size: 13px;
+    }
+    .container{ max-width: 1080px; margin: 20px auto; padding: 0 16px; }
+    .card{
+      background: linear-gradient(180deg, #11151c, #10131a);
+      border:1px solid var(--line);
+      border-radius: 14px;
+      padding: 18px;
+      box-shadow: 0 6px 20px rgba(0,0,0,0.25);
+      margin-bottom: 16px;
+    }
+    .row{ display:flex; gap: 12px; flex-wrap: wrap; align-items: end; }
+    .field{ display:flex; flex-direction:column; gap:6px; min-width:180px; }
+    label{ font-size: 13px; color: var(--muted); }
+    input[type="number"], input[type="text"]{
+      background:#0e1218; border:1px solid #222836; color:var(--text);
+      border-radius:10px; padding:10px 12px; outline:none;
+      transition: border .15s ease, box-shadow .15s ease;
+    }
+    input[type="number"]:focus, input[type="text"]:focus{
+      border-color: var(--accent);
+      box-shadow: 0 0 0 3px rgba(100,210,255,.18);
+    }
+    .btn{
+      appearance:none; border:none; cursor:pointer;
+      padding:10px 14px; border-radius:12px;
+      font-weight:600; letter-spacing:.2px; color:#081017;
+      background: linear-gradient(180deg, var(--accent), #5ec7ef);
+      box-shadow: 0 6px 14px rgba(100,210,255,.25);
+    }
+    .btn.alt{
+      background: linear-gradient(180deg, #a8b2c1, #94a2b8);
+      color:#0b0c10;
+    }
+    .btn.warn{ background: linear-gradient(180deg, var(--warn), #f5a63b); }
+    .btn.ghost{
+      background: transparent;
+      color: var(--text);
+      border: 1px dashed var(--line);
+      box-shadow: none;
+    }
+    .grid{
+      overflow:auto;
+      border-radius:12px;
+      border:1px solid var(--line);
+    }
+    table{ width:100%; border-collapse: collapse; }
+    thead th{
+      position: sticky; top: 0; z-index: 1;
+      background:#0f131a; color:#cdd4df; font-size:12px; text-transform: uppercase; letter-spacing:.4px;
+      border-bottom:1px solid var(--line); padding:10px 8px; text-align:left;
+    }
+    tbody td{ border-bottom:1px solid #171c26; padding:8px; }
+    tbody tr:hover{ background:#0e1218; }
+    .num{ text-align:right; font-variant-numeric: tabular-nums; }
+    .muted{ color:var(--muted); }
+    .ok{ color: var(--ok); }
+    .summary{
+      display:grid; grid-template-columns: repeat(auto-fit, minmax(200px,1fr));
+      gap:12px; margin-top:10px;
+    }
+    .pill{
+      background:#0f131a; border:1px solid var(--line); border-radius:12px; padding:10px 12px;
+    }
+    footer{ color:var(--muted); font-size:12px; padding: 20px 16px 40px; }
+    .tiny{ font-size: 12px; color: var(--muted); }
+    .note{ color:#d2d8e4; font-size:13px; }
+    .badge{ display:inline-block; padding:2px 8px; border-radius:999px; border:1px solid var(--line); background:#0f131a; color:#cbd3e0; font-size:12px; }
+    .chiprow{ display:flex; gap:8px; align-items:center; flex-wrap:wrap; }
+    .chip{ padding:6px 10px; border-radius:999px; background:#0f131a; border:1px solid var(--line); cursor:pointer; font-size:13px; }
+    .chip:hover{ border-color: var(--accent); }
+    .modebox{ display:flex; gap:16px; align-items:center; }
+  </style>
+</head>
+<body>
+  <header>
+    <div>
+      <div class="title">Sweet Spot Bet Sizer</div>
+      <div class="sub">Compute stakes from <span class="badge">Budget</span> or from a target <span class="badge">To‑Win</span>. (favorites: x/100; underdogs: 100/y)</div>
+    </div>
+    <div class="chiprow">
+      <button id="saveBtn" class="btn alt" title="Save to this browser">Save</button>
+      <button id="loadBtn" class="btn alt" title="Load from this browser">Load</button>
+      <button id="exportCsv" class="btn alt" title="Download CSV of results">Export CSV</button>
+    </div>
+  </header>
+
+  <div class="container">
+    <div class="card">
+      <div class="row">
+        <div class="field" style="min-width:240px">
+          <label>Mode</label>
+          <div class="modebox">
+            <label><input type="radio" name="mode" value="budget" checked> Budget Mode</label>
+            <label><input type="radio" name="mode" value="towin"> To‑Win Mode</label>
+          </div>
+        </div>
+        <div class="field" id="budgetField">
+          <label for="budget">Weekly Budget (B)</label>
+          <input type="number" id="budget" min="0" step="0.01" value="1000">
+        </div>
+        <div class="field" id="toWinField" style="display:none">
+          <label for="toWinInput">To‑Win Target Per Bet</label>
+          <input type="number" id="toWinInput" min="0" step="1" value="70">
+          <div class="chiprow">
+            <span class="chip" data-towin="50">$50</span>
+            <span class="chip" data-towin="70">$70</span>
+            <span class="chip" data-towin="100">$100</span>
+          </div>
+        </div>
+        <div class="field">
+          <label>&nbsp;</label>
+          <button id="calc" class="btn">Calculate</button>
+        </div>
+        <div class="field">
+          <label>&nbsp;</label>
+          <button id="clear" class="btn ghost">Clear Rows</button>
+        </div>
+      </div>
+      <p class="note">Enter up to 20 bets. American moneyline (negative = favorites, positive = underdogs). Example: <code>-150</code> or <code>+120</code>.</p>
+    </div>
+
+    <div class="card">
+      <div class="grid">
+        <table id="betsTable">
+          <thead>
+            <tr>
+              <th>#</th>
+              <th>Team / Game (optional)</th>
+              <th>Moneyline</th>
+              <th>Include</th>
+              <th>Factor</th>
+              <th>Stake ($)</th>
+              <th>Win Profit ($)</th>
+            </tr>
+          </thead>
+          <tbody id="tbody"></tbody>
+        </table>
+      </div>
+
+      <div class="summary">
+        <div class="pill">Active bets: <b id="activeCount">0</b></div>
+        <div class="pill">Sum of factors (R): <b id="sumR">0.000</b></div>
+        <div class="pill">Equal to‑win: <b id="toWin">$0.00</b></div>
+        <div class="pill">Total stake (Budget Mode = your B): <b id="totalStake">$0.00</b></div>
+        <div class="pill">If all win → total profit: <b id="totalProfitAll">$0.00</b></div>
+      </div>
+      <p class="tiny">Budget Mode: we fit to your B (adjust last row by a few cents). To‑Win Mode: we fit to your to‑win; total stake shows the budget required.</p>
+    </div>
+
+    <div class="card">
+      <div class="note">Method recap: factor = x/100 for favorites (−x), 100/y for underdogs (+y). Sum factors R. In Budget Mode, <b>to‑win = B / R</b>. In To‑Win Mode, <b>total stake = to‑win × R</b>.</div>
+    </div>
+
+    <footer>
+      <div>Built for educational/entertainment purposes only. No guarantees. Bet responsibly.</div>
+    </footer>
+  </div>
+
+  <script>
+    const tbody = document.getElementById('tbody');
+    const budgetEl = document.getElementById('budget');
+    const activeCountEl = document.getElementById('activeCount');
+    const sumREl = document.getElementById('sumR');
+    const toWinEl = document.getElementById('toWin');
+    const totalStakeEl = document.getElementById('totalStake');
+    const totalProfitAllEl = document.getElementById('totalProfitAll');
+    const calcBtn = document.getElementById('calc');
+    const clearBtn = document.getElementById('clear');
+    const exportBtn = document.getElementById('exportCsv');
+    const saveBtn = document.getElementById('saveBtn');
+    const loadBtn = document.getElementById('loadBtn');
+    const toWinField = document.getElementById('toWinField');
+    const toWinInput = document.getElementById('toWinInput');
+    const budgetField = document.getElementById('budgetField');
+    const modeRadios = document.querySelectorAll('input[name="mode"]');
+    const chips = document.querySelectorAll('.chip');
+
+    function currency(n){ return '$' + (Math.round(n*100)/100).toFixed(2); }
+    function parseML(v){
+      if(v===null || v===undefined) return null;
+      const s = String(v).replace(/\\s+/g,'').replace(/^\\+/, '+').replace(/^\\-/, '-');
+      if(!s || s==='+' || s==='-') return null;
+      const n = Number(s);
+      return Number.isFinite(n) && n!==0 ? n : null;
+    }
+    function factorFromML(ml){ return (ml>0) ? (100/ml) : (Math.abs(ml)/100); }
+
+    function addRow(i){
+      const tr = document.createElement('tr');
+      tr.innerHTML = \`
+        <td class="num">\${i+1}</td>
+        <td><input type="text" placeholder="Team or game" /></td>
+        <td><input type="text" placeholder="+110 or -150" /></td>
+        <td><input type="checkbox" checked /></td>
+        <td class="num muted">—</td>
+        <td class="num">—</td>
+        <td class="num ok">—</td>
+      \`;
+      tbody.appendChild(tr);
+      return tr;
+    }
+
+    // create 20 rows
+    const rows = [];
+    for(let i=0;i<20;i++){ rows.push(addRow(i)); }
+
+    function getMode(){
+      return [...modeRadios].find(r=>r.checked).value; // 'budget' or 'towin'
+    }
+
+    function calculate(){
+      const mode = getMode();
+      const B = Number(budgetEl.value) || 0;
+      const targetToWin = Number(toWinInput.value) || 0;
+      let factors = [];
+      let data = [];
+
+      rows.forEach((tr)=>{
+        const name = tr.children[1].querySelector('input').value.trim();
+        const mlRaw = tr.children[2].querySelector('input').value.trim();
+        const inc = tr.children[3].querySelector('input').checked;
+        const ml = parseML(mlRaw);
+        let factor = null;
+        if(inc && ml !== null){
+          factor = factorFromML(ml);
+          factors.push(factor);
+        }
+        data.push({tr, name, ml, inc, factor});
+      });
+
+      const R = factors.reduce((a,b)=>a+b,0);
+      const active = factors.length;
+      let toWin = 0;
+      let totalStake = 0;
+
+      if(mode === 'budget'){
+        toWin = (active>0 && B>0) ? (B / R) : 0;
+      } else {
+        toWin = (active>0 && targetToWin>0) ? targetToWin : 0;
+      }
+
+      // Fill table
+      data.forEach((row)=>{
+        const fCell = row.tr.children[4];
+        const stakeCell = row.tr.children[5];
+        const winCell = row.tr.children[6];
+        if(row.inc && row.ml !== null){
+          fCell.textContent = row.factor.toFixed(3);
+          let stake = toWin * row.factor; // both modes use same stake formula
+          stake = Math.round(stake*100)/100;
+          totalStake += stake;
+          stakeCell.textContent = currency(stake);
+          winCell.textContent = currency(toWin);
+        }else{
+          fCell.textContent = '—';
+          stakeCell.textContent = '—';
+          winCell.textContent = '—';
+        }
+      });
+
+      // Budget mode: adjust last row to hit B exactly (cent-level)
+      if(getMode()==='budget'){
+        const diff = Math.round((B - totalStake)*100)/100;
+        if(Math.abs(diff) >= 0.01){
+          const lastIdx = data.map((r,i)=>({i, r})).filter(x=>x.r.inc && x.r.ml!==null).map(x=>x.i).pop();
+          if(lastIdx !== undefined){
+            const stakeCell = rows[lastIdx].children[5];
+            const current = Number(stakeCell.textContent.replace(/[^0-9.-]/g,'')) || 0;
+            const adjusted = Math.max(0, Math.round((current + diff)*100)/100);
+            stakeCell.textContent = currency(adjusted);
+            totalStake = Math.round((totalStake + diff)*100)/100;
+          }
+        }
+      }
+
+      activeCountEl.textContent = String(active);
+      sumREl.textContent = R.toFixed(3);
+      toWinEl.textContent = currency(toWin);
+      totalStakeEl.textContent = currency(totalStake);
+      totalProfitAllEl.textContent = currency(active * toWin);
+    }
+
+    function clearRows(){
+      rows.forEach(tr=>{
+        tr.children[1].querySelector('input').value = '';
+        tr.children[2].querySelector('input').value = '';
+        tr.children[3].querySelector('input').checked = true;
+        tr.children[4].textContent = '—';
+        tr.children[5].textContent = '—';
+        tr.children[6].textContent = '—';
+      });
+      activeCountEl.textContent = '0';
+      sumREl.textContent = '0.000';
+      toWinEl.textContent = '$0.00';
+      totalStakeEl.textContent = '$0.00';
+      totalProfitAllEl.textContent = '$0.00';
+    }
+
+    function exportCSV(){
+      const lines = [];
+      lines.push(['#','Team/Game','Moneyline','Include','Factor','Stake ($)','Win Profit ($)'].join(','));
+      rows.forEach((tr, i)=>{
+        const name = tr.children[1].querySelector('input').value.trim();
+        const ml = tr.children[2].querySelector('input').value.trim();
+        const inc = tr.children[3].querySelector('input').checked ? 'Yes' : 'No';
+        const factor = tr.children[4].textContent;
+        const stake = tr.children[5].textContent;
+        const win = tr.children[6].textContent;
+        lines.push([i+1, name, ml, inc, factor, stake, win].join(','));
+      });
+      const blob = new Blob([lines.join('\\n')], {type:'text/csv'});
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = 'sweet_spot_bet_sizer.csv';
+      a.click();
+      URL.revokeObjectURL(url);
+    }
+
+    function saveState(){
+      const mode = getMode();
+      const state = {
+        mode,
+        budget: Number(budgetEl.value)||0,
+        toWin: Number(toWinInput.value)||0,
+        rows: rows.map(tr=>{
+          return {
+            name: tr.children[1].querySelector('input').value.trim(),
+            ml: tr.children[2].querySelector('input').value.trim(),
+            include: tr.children[3].querySelector('input').checked
+          };
+        })
+      };
+      localStorage.setItem('sweetSpotBetSizerV1', JSON.stringify(state));
+      alert('Saved to this browser.');
+    }
+
+    function loadState(){
+      const raw = localStorage.getItem('sweetSpotBetSizerV1');
+      if(!raw){ alert('No saved data found.'); return; }
+      const state = JSON.parse(raw);
+      if(state.mode==='towin'){
+        document.querySelector('input[name="mode"][value="towin"]').checked = true;
+        toWinField.style.display='block'; budgetField.style.display='none';
+      }else{
+        document.querySelector('input[name="mode"][value="budget"]').checked = true;
+        toWinField.style.display='none'; budgetField.style.display='block';
+      }
+      budgetEl.value = state.budget || 0;
+      toWinInput.value = state.toWin || 0;
+      rows.forEach((tr,i)=>{
+        const r = state.rows?.[i];
+        tr.children[1].querySelector('input').value = r?.name || '';
+        tr.children[2].querySelector('input').value = r?.ml || '';
+        tr.children[3].querySelector('input').checked = (r?.include ?? true);
+        tr.children[4].textContent = '—';
+        tr.children[5].textContent = '—';
+        tr.children[6].textContent = '—';
+      });
+      calculate();
+    }
+
+    // Mode switch UI
+    modeRadios.forEach(r=>{
+      r.addEventListener('change', ()=>{
+        const mode = getMode();
+        if(mode==='towin'){ toWinField.style.display='block'; budgetField.style.display='none'; }
+        else { toWinField.style.display='none'; budgetField.style.display='block'; }
+      });
+    });
+
+    // Quick to-win chips
+    chips.forEach(chip=>{
+      chip.addEventListener('click', ()=>{
+        const v = Number(chip.getAttribute('data-towin'));
+        toWinInput.value = v;
+        calculate();
+      });
+    });
+
+    calcBtn.addEventListener('click', calculate);
+    clearBtn.addEventListener('click', clearRows);
+    exportBtn.addEventListener('click', exportCSV);
+    saveBtn.addEventListener('click', saveState);
+    loadBtn.addEventListener('click', loadState);
+  </script>
+</body>
+</html>
